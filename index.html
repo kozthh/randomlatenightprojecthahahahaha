@@ -629,6 +629,42 @@
       filter: drop-shadow(0 3px 4px rgba(190, 45, 105, 0.22));
     }
 
+    /* Floating pleading image shown each time "No" is clicked */
+    .please-float-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      overflow: hidden;
+      overflow: clip;
+      pointer-events: none;
+    }
+
+    .please-float {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow:
+        0 12px 28px -10px rgba(203, 55, 114, 0.45),
+        0 0 0 3px rgba(255, 255, 255, 0.88);
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    .please-float img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 266%;
+      height: auto;
+      max-width: none;
+      transform: translate(-50%, -46.75%);
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
     /* Floating background music control */
     .music-toggle {
       position: fixed;
@@ -990,6 +1026,8 @@
 
     <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
 
+    <div class="please-float-layer" id="pleaseFloatLayer" aria-hidden="true"></div>
+
     <div class="lyric-bubbles-layer" id="lyricBubblesLayer" aria-hidden="true"></div>
 
     <div class="lyrics-bar" id="lyricsBar" aria-hidden="true">
@@ -1021,6 +1059,10 @@
       const noSound = document.getElementById("noSound");
       const floatingCharactersLayer = document.getElementById("floatingCharacters");
       const confettiLayer = document.getElementById("confettiLayer");
+      const pleaseFloatLayer = document.getElementById("pleaseFloatLayer");
+      const PLEASE_IMAGE_SRC = "image/please.jpg";
+      const pleaseImagePreload = new Image();
+      pleaseImagePreload.src = PLEASE_IMAGE_SRC;
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       const compactQuery = window.matchMedia("(orientation: landscape) and (max-height: 640px)");
@@ -1272,14 +1314,91 @@ I'm down on my knees begging you please`;
         }
       }
 
+      function spawnPleaseImage(originX, originY) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const size = clamp(rand(76, 106), 64, Math.min(vw, vh) * 0.28);
+        const startX = clamp(originX + rand(-28, 28), size / 2 + 12, vw - size / 2 - 12);
+        const startY = clamp(originY - 12, size / 2 + 12, vh - size / 2 - 12);
+
+        const floater = document.createElement("div");
+        floater.className = "please-float";
+        floater.style.width = `${size}px`;
+        floater.style.height = `${size}px`;
+        floater.style.left = `${startX}px`;
+        floater.style.top = `${startY}px`;
+
+        const img = document.createElement("img");
+        img.src = PLEASE_IMAGE_SRC;
+        img.alt = "";
+        img.decoding = "async";
+        floater.appendChild(img);
+        pleaseFloatLayer.appendChild(floater);
+
+        if (reduceMotion.matches) {
+          playAndRemove(floater, [
+            { transform: "translate(-50%, -50%) scale(0.95)", opacity: 0 },
+            { offset: 0.18, transform: "translate(-50%, -50%) scale(1)", opacity: 1 },
+            { offset: 0.78, transform: "translate(-50%, -50%) scale(1)", opacity: 1 },
+            { transform: "translate(-50%, -50%) scale(0.98)", opacity: 0 },
+          ], {
+            duration: 1400,
+            easing: "ease-out",
+            fill: "both",
+          }, 1600);
+          return;
+        }
+
+        const driftX = clamp(rand(-52, 52), -(startX - size / 2 - 8), vw - size / 2 - 8 - startX);
+        const rise = clamp(vh * rand(0.24, 0.36), 140, 260);
+        const tilt = rand(-14, 14);
+        const duration = rand(2100, 2650);
+
+        playAndRemove(floater, [
+          {
+            transform: "translate(-50%, -50%) translate3d(0px, 0px, 0) scale(0.35) rotate(0deg)",
+            opacity: 0,
+          },
+          {
+            offset: 0.14,
+            transform: `translate(-50%, -50%) translate3d(${driftX * 0.18}px, ${-rise * 0.16}px, 0) scale(1.12) rotate(${tilt * 0.6}deg)`,
+            opacity: 1,
+          },
+          {
+            offset: 0.45,
+            transform: `translate(-50%, -50%) translate3d(${driftX * 0.55}px, ${-rise * 0.5}px, 0) scale(1) rotate(${-tilt * 0.45}deg)`,
+            opacity: 1,
+          },
+          {
+            offset: 0.78,
+            transform: `translate(-50%, -50%) translate3d(${driftX * 0.85}px, ${-rise * 0.82}px, 0) scale(0.96) rotate(${tilt * 0.5}deg)`,
+            opacity: 0.88,
+          },
+          {
+            transform: `translate(-50%, -50%) translate3d(${driftX}px, ${-rise}px, 0) scale(0.82) rotate(${tilt}deg)`,
+            opacity: 0,
+          },
+        ], {
+          duration,
+          easing: "cubic-bezier(0.22, 0.78, 0.38, 1)",
+          fill: "both",
+        }, duration + 250);
+      }
+
       function handleNoClick() {
         if (state.answered || state.noGone) return;
+
+        const rect = noBtn.getBoundingClientRect();
+        const originX = rect.left + rect.width / 2;
+        const originY = rect.top + rect.height / 2;
 
         noSound.pause();
         noSound.currentTime = 0;
         noSound.play().catch((error) => {
           console.error("Unable to play the No sound:", error);
         });
+
+        spawnPleaseImage(originX, originY);
 
         state.noClicks += 1;
         if (state.noClicks >= MAX_NO_CLICKS) {
@@ -1420,6 +1539,7 @@ I'm down on my knees begging you please`;
         const originY = rect.top + rect.height / 2;
 
         card.classList.add("is-celebrating");
+        pleaseFloatLayer.replaceChildren();
         questionView.hidden = true;
         thankYouView.hidden = false;
 
