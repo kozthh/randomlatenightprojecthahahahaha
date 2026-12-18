@@ -954,9 +954,9 @@
   <div class="page" id="page">
     <div class="floating-characters" id="floatingCharacters" aria-hidden="true"></div>
 
-    <button class="music-toggle" id="musicToggle" type="button" aria-pressed="false" aria-label="Play background music">
+    <button class="music-toggle" id="musicToggle" type="button" aria-pressed="false" aria-label="Turn on background music" title="Turn on song">
       <span class="music-icon" aria-hidden="true">♪</span>
-      <span class="music-text" id="musicText">Play song</span>
+      <span class="music-text" id="musicText">Song off</span>
     </button>
 
     <main class="stage">
@@ -997,7 +997,7 @@
     </div>
   </div>
 
-  <audio id="bgMusic" src="audio/Boyz%20II%20Men%20-%20On%20Bended%20Knee%20(Lyrics)%20(mp3cut.net).mp3" loop preload="auto"></audio>
+  <audio id="bgMusic" src="audio/Boyz%20II%20Men%20-%20On%20Bended%20Knee%20(Lyrics)%20(mp3cut.net).mp3" autoplay loop preload="auto"></audio>
   <audio id="noSound" src="audio/playzz-fah-491090.mp3" preload="auto"></audio>
 
   <script>
@@ -1060,6 +1060,7 @@
         answered: false,
         musicStarted: false,
         musicManuallyPaused: false,
+        musicAutoplayBlocked: false,
         lyrics: [],
         activeLyricIndex: -1,
         lyricRafId: 0,
@@ -1624,21 +1625,47 @@ I'm down on my knees begging you please`;
           .catch(() => {});
       }
 
+      const FIRST_GESTURE_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
+
+      function removeFirstGestureListeners() {
+        for (const eventName of FIRST_GESTURE_EVENTS) {
+          document.removeEventListener(eventName, handleFirstGesture);
+        }
+      }
+
       function updateMusicUI(isPlaying) {
         musicToggle.setAttribute("aria-pressed", String(isPlaying));
-        musicToggle.setAttribute("aria-label", isPlaying ? "Pause background music" : "Play background music");
-        musicText.textContent = isPlaying ? "Playing" : "Play song";
+        musicToggle.setAttribute(
+          "aria-label",
+          isPlaying ? "Turn off background music" : "Turn on background music"
+        );
+        musicToggle.setAttribute("title", isPlaying ? "Turn off song" : "Turn on song");
+        if (isPlaying) {
+          musicText.textContent = "Song on";
+        } else {
+          musicText.textContent = state.musicAutoplayBlocked ? "Tap for song" : "Song off";
+        }
       }
 
       function startBgMusic() {
         bgMusic.volume = 0.55;
         return bgMusic.play().then(() => {
+          if (state.musicManuallyPaused) {
+            bgMusic.pause();
+            updateMusicUI(false);
+            return false;
+          }
           state.musicStarted = true;
+          state.musicAutoplayBlocked = false;
+          removeFirstGestureListeners();
           updateMusicUI(true);
           syncLyrics();
           startLyricLoop();
           return true;
-        }).catch(() => {
+        }).catch((error) => {
+          if (error && error.name === "NotAllowedError") {
+            state.musicAutoplayBlocked = true;
+          }
           updateMusicUI(false);
           return false;
         });
@@ -1647,10 +1674,12 @@ I'm down on my knees begging you please`;
       function handleMusicToggle() {
         if (bgMusic.paused) {
           state.musicManuallyPaused = false;
+          state.musicAutoplayBlocked = false;
           startBgMusic();
           return;
         }
         state.musicManuallyPaused = true;
+        state.musicAutoplayBlocked = false;
         bgMusic.pause();
         stopLyricLoop();
         hideLyrics();
@@ -1658,20 +1687,23 @@ I'm down on my knees begging you please`;
       }
 
       function handleFirstGesture(event) {
-        if (state.musicStarted || state.musicManuallyPaused) return;
+        if (state.musicStarted || state.musicManuallyPaused || !bgMusic.paused) return;
         if (musicToggle.contains(event.target)) return;
-        startBgMusic().then((started) => {
-          if (started) {
-            document.removeEventListener("pointerdown", handleFirstGesture);
-            document.removeEventListener("keydown", handleFirstGesture);
-          }
-        });
+        startBgMusic();
       }
 
       noBtn.addEventListener("click", handleNoClick);
       yesBtn.addEventListener("click", handleYesClick);
       musicToggle.addEventListener("click", handleMusicToggle);
+      bgMusic.volume = 0.55;
       bgMusic.addEventListener("play", () => {
+        if (state.musicManuallyPaused) {
+          bgMusic.pause();
+          return;
+        }
+        state.musicStarted = true;
+        state.musicAutoplayBlocked = false;
+        removeFirstGestureListeners();
         updateMusicUI(true);
         syncLyrics();
         startLyricLoop();
@@ -1681,12 +1713,23 @@ I'm down on my knees begging you please`;
         hideLyrics();
         updateMusicUI(false);
       });
+      bgMusic.addEventListener("canplay", () => {
+        if (!state.musicStarted && !state.musicManuallyPaused && bgMusic.paused) {
+          startBgMusic();
+        }
+      });
       bgMusic.addEventListener("seeked", () => {
         state.activeLyricIndex = -1;
         syncLyrics();
       });
-      document.addEventListener("pointerdown", handleFirstGesture, { passive: true });
-      document.addEventListener("keydown", handleFirstGesture, { passive: true });
+      for (const eventName of FIRST_GESTURE_EVENTS) {
+        document.addEventListener(eventName, handleFirstGesture, { passive: true });
+      }
+      window.addEventListener("pageshow", () => {
+        if (!state.musicManuallyPaused && bgMusic.paused) {
+          startBgMusic();
+        }
+      });
       window.addEventListener("resize", handleResize, { passive: true });
       window.addEventListener("orientationchange", handleResize, { passive: true });
 
