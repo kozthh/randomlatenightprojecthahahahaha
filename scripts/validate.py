@@ -7,16 +7,26 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX_PATH = ROOT / "index.html"
+AUDIO_PATH = ROOT / "audio" / "playzz-fah-491090.mp3"
+BG_AUDIO_PATH = ROOT / "audio" / "Boyz II Men - On Bended Knee (Lyrics) (mp3cut.net).mp3"
+SRT_PATH = ROOT / "audio" / "synced_lyrics_srt.srt"
 VOID_TAGS = {"meta", "link", "br", "hr", "img", "input", "path"}
 REQUIRED_IDS = {
     "page",
     "floatingCharacters",
+    "musicToggle",
+    "musicText",
+    "lyricBubblesLayer",
+    "lyricsBar",
+    "lyricsLine",
     "card",
     "questionView",
     "actions",
     "yesBtn",
     "noWrap",
     "noBtn",
+    "bgMusic",
+    "noSound",
     "thankYouView",
     "confettiLayer",
 }
@@ -110,6 +120,18 @@ def validate_js(script: str) -> None:
 def main() -> int:
     if not INDEX_PATH.is_file():
         print(f"ERROR: {INDEX_PATH} not found", file=sys.stderr)
+        return 1
+
+    if not AUDIO_PATH.is_file():
+        print(f"ERROR: {AUDIO_PATH} not found", file=sys.stderr)
+        return 1
+
+    if not BG_AUDIO_PATH.is_file():
+        print(f"ERROR: {BG_AUDIO_PATH} not found", file=sys.stderr)
+        return 1
+
+    if not SRT_PATH.is_file():
+        print(f"ERROR: {SRT_PATH} not found", file=sys.stderr)
         return 1
 
     html = INDEX_PATH.read_text(encoding="utf-8")
