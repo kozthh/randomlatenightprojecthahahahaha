@@ -10,7 +10,7 @@ INDEX_PATH = ROOT / "index.html"
 VOID_TAGS = {"meta", "link", "br", "hr", "img", "input", "path"}
 REQUIRED_IDS = {
     "page",
-    "floatingHearts",
+    "floatingCharacters",
     "card",
     "questionView",
     "actions",
