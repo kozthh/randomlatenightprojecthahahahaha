@@ -28,6 +28,10 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html dist/index.html
+          cp styles.css dist/styles.css
+          cp app.js dist/app.js
           cp -r audio dist/audio
           test -s dist/index.html
+          test -s dist/styles.css
+          test -s dist/app.js
           test -d dist/audio
