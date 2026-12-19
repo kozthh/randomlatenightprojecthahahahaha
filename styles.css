@@ -279,17 +279,18 @@
       transform: rotate(-28deg);
     }
 
-    .badge svg {
+    .badge-img {
       position: relative;
       z-index: 1;
-      width: 28px;
-      height: 28px;
-      fill: #fff;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
       filter: drop-shadow(0 2px 3px rgba(140, 16, 66, 0.28));
       animation: heartbeat 1.9s ease-in-out infinite;
     }
 
-    .card.is-celebrating .badge svg {
+    .card.is-celebrating .badge-img {
       animation-duration: 0.95s;
     }
 
@@ -875,9 +876,9 @@
         border-width: 3px;
       }
 
-      .badge svg {
-        width: 22px;
-        height: 22px;
+      .badge-img {
+        width: 100%;
+        height: 100%;
       }
 
       .question-view {
