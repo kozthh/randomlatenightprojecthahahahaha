@@ -7,9 +7,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX_PATH = ROOT / "index.html"
+STYLE_PATH = ROOT / "styles.css"
+SCRIPT_PATH = ROOT / "app.js"
 AUDIO_PATH = ROOT / "audio" / "playzz-fah-491090.mp3"
-BG_AUDIO_PATH = ROOT / "audio" / "Boyz II Men - On Bended Knee (Lyrics) (mp3cut.net).mp3"
-SRT_PATH = ROOT / "audio" / "synced_lyrics_srt.srt"
+BG_AUDIO_PATH = ROOT / "audio" / "thingkingofyoucutted.mp3"
+SRT_PATH = ROOT / "audio" / "thinkingofyou.srt"
 VOID_TAGS = {"meta", "link", "br", "hr", "img", "input", "path"}
 REQUIRED_IDS = {
     "page",
@@ -55,16 +57,9 @@ class TagValidator(HTMLParser):
         self.stack.pop()
 
 
-def extract_block(html: str, tag: str) -> str:
-    match = re.search(rf"<{tag}\b[^>]*>(.*?)</{tag}>", html, re.DOTALL | re.IGNORECASE)
-    if not match:
-        raise ValueError(f"Missing <{tag}> block in index.html")
-    return match.group(1)
-
-
 def validate_css(style: str) -> None:
     if style.count("{") != style.count("}"):
-        raise ValueError("Unbalanced curly braces in <style>")
+        raise ValueError("Unbalanced curly braces in stylesheet")
 
     declared = set(re.findall(r"(--[a-zA-Z0-9_-]+)\s*:", style))
     used = set(re.findall(r"var\((--[a-zA-Z0-9_-]+)", style))
@@ -122,6 +117,14 @@ def main() -> int:
         print(f"ERROR: {INDEX_PATH} not found", file=sys.stderr)
         return 1
 
+    if not STYLE_PATH.is_file():
+        print(f"ERROR: {STYLE_PATH} not found", file=sys.stderr)
+        return 1
+
+    if not SCRIPT_PATH.is_file():
+        print(f"ERROR: {SCRIPT_PATH} not found", file=sys.stderr)
+        return 1
+
     if not AUDIO_PATH.is_file():
         print(f"ERROR: {AUDIO_PATH} not found", file=sys.stderr)
         return 1
@@ -137,6 +140,14 @@ def main() -> int:
     html = INDEX_PATH.read_text(encoding="utf-8")
     if "<!DOCTYPE html>" not in html[:100]:
         raise ValueError("Missing <!DOCTYPE html> declaration")
+    if not re.search(
+        r'<link\b(?=[^>]*\bhref=["\']styles\.css["\'])(?=[^>]*\brel=["\']stylesheet["\'])[^>]*>',
+        html,
+        re.IGNORECASE,
+    ):
+        raise ValueError("Missing link to styles.css in index.html")
+    if not re.search(r'<script\b(?=[^>]*\bsrc=["\']app\.js["\'])[^>]*>\s*</script>', html, re.IGNORECASE):
+        raise ValueError("Missing link to app.js in index.html")
 
     validator = TagValidator()
     validator.feed(html)
@@ -147,8 +158,8 @@ def main() -> int:
     if missing_ids:
         raise ValueError(f"Missing required element IDs: {missing_ids}")
 
-    style = extract_block(html, "style")
-    script = extract_block(html, "script")
+    style = STYLE_PATH.read_text(encoding="utf-8")
+    script = SCRIPT_PATH.read_text(encoding="utf-8")
     validate_css(style)
     validate_js(script)
 
